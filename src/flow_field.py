@@ -52,12 +52,25 @@ class FlowField:
         for potential_flow in self.potential_flows:
             self.PHI += potential_flow.potential(self.X, self.Y)
 
-    """Example on how to compute the potential without the current potential flow."""
-    def compute_ignore_own(self, potential_flow):
-        for potential_flow in self.potential_flows:
-            if potential_flow in self.potential_flows:
-                continue
-            self.PHI += potential_flow.potential(self.X, self.Y)
+    def compute_velocity_excluding(self, exclude_element):
+        """Compute PHI and velocity, skipping one element."""
+        phi_without = np.zeros_like(self.X)
+        for elem in self.potential_flows:
+            if elem is not exclude_element:
+                phi_without += elem.potential(self.X, self.Y)
+                
+        dx = self.X[0, 1] - self.X[0, 0]
+        dy = self.Y[1, 0] - self.Y[0, 0]
+
+        U, V = np.gradient(phi_without, dx, dy, edge_order=2)
+        V, U = U, V  # np.gradient returns (d/dy, d/dx) — swap needed
+        
+        xx = self.X[0, :]
+        yy = self.Y[:, 0]
+        U_interpolator = RegularGridInterpolator((xx, yy), U.T, bounds_error=False, fill_value=0.0)
+        V_interpolator = RegularGridInterpolator((xx, yy), V.T, bounds_error=False, fill_value=0.0)
+        
+        return U_interpolator, V_interpolator
 
     def compute_velocity(self):
         dx = self.X[0, 1] - self.X[0, 0]
@@ -68,5 +81,23 @@ class FlowField:
         self.build_interpolator()
 
     def step(self):
+        self.PHI = np.zeros_like(self.X)  # Reset PHI before recomputing
         self.compute()
         self.compute_velocity()
+
+    def advance_doublets(self):
+        for doublet in self.potential_flows:
+            U_interp, V_interp = self.compute_velocity_excluding(doublet)
+            u = U_interp([doublet.x0, doublet.y0])[0]
+            v = V_interp([doublet.x0, doublet.y0])[0]
+            
+            doublet.x0 += u * self.dt
+            doublet.y0 += v * self.dt
+
+    def remove_out_of_bounds(self):
+        new_flows = []
+        for doublet in self.potential_flows:
+            if (self.x_bounds[0] <= doublet.x0 <= self.x_bounds[1] and
+                self.y_bounds[0] <= doublet.y0 <= self.y_bounds[1]):
+                new_flows.append(doublet)
+        self.potential_flows = new_flows

@@ -42,12 +42,27 @@ Container for flow elements and solver.
 - `PHI` — Velocity potential
 - `U, V` — Velocity components
 
-## Installation
+## Setup Instructions
+
+Anyone should be able to clone the repository, set up the environment, and run `python main.py` without errors.
 
 ```bash
 git clone https://github.com/rafacerq/OOPotential_class.git
 cd OOPotential_class
-pip install numpy scipy matplotlib
+```
+
+### Option 1: pip + venv
+```bash
+python -m venv venv
+source venv/bin/activate # or venv\Scripts\activate on Windows
+pip install -r requirements.txt
+```
+
+### Option 2: conda
+```bash
+conda create -n oopotential python=3.10
+conda activate oopotential
+pip install -r requirements.txt
 ```
 
 ## Usage
